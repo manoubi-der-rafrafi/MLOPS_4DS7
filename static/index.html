@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Drug Predictor</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; max-width: 720px; }
+    h1 { margin-bottom: 0.3rem; }
+    p.desc { color: #444; margin-top: 0; }
+    form { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; }
+    label { font-weight: 600; font-size: 0.95rem; }
+    input, select, button { padding: 10px; font-size: 1rem; border: 1px solid #ccc; border-radius: 6px; }
+    button { background: #0d6efd; color: white; border: none; cursor: pointer; grid-column: span 2; }
+    button:hover { background: #0b5ed7; }
+    .result { margin-top: 20px; padding: 12px; border-radius: 8px; background: #f4f6fb; border: 1px solid #dbe3f4; }
+    .error { color: #b00020; }
+    @media (max-width: 600px) { form { grid-template-columns: 1fr; } button { grid-column: span 1; } }
+  </style>
+</head>
+<body>
+  <h1>Tester /predict</h1>
+  <p class="desc">Renseigne les caractéristiques puis envoie une requête POST vers l'API.</p>
+
+  <form id="predict-form">
+    <div>
+      <label for="Age">Age</label>
+      <input type="number" id="Age" name="Age" value="50" required />
+    </div>
+    <div>
+      <label for="Na_to_K">Na_to_K</label>
+      <input type="number" step="0.01" id="Na_to_K" name="Na_to_K" value="15" required />
+    </div>
+    <div>
+      <label for="Sex">Sex</label>
+      <select id="Sex" name="Sex">
+        <option value="F">F</option>
+        <option value="M">M</option>
+      </select>
+    </div>
+    <div>
+      <label for="BP">BP</label>
+      <select id="BP" name="BP">
+        <option value="LOW">LOW</option>
+        <option value="NORMAL" selected>NORMAL</option>
+        <option value="HIGH">HIGH</option>
+      </select>
+    </div>
+    <div>
+      <label for="Cholesterol">Cholesterol</label>
+      <select id="Cholesterol" name="Cholesterol">
+        <option value="LOW">LOW</option>
+        <option value="NORMAL" selected>NORMAL</option>
+        <option value="HIGH">HIGH</option>
+      </select>
+    </div>
+    <button type="submit">Prédire</button>
+  </form>
+
+  <div id="output" class="result" hidden></div>
+
+  <script>
+    const form = document.getElementById('predict-form');
+    const output = document.getElementById('output');
+
+    // API toujours sur le port 8000 (évite les erreurs si la page est servie depuis 5500)
+    const PREDICT_URL = 'http://127.0.0.1:8000/predict';
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      output.hidden = false;
+      output.textContent = 'Envoi...';
+      output.classList.remove('error');
+
+      const payload = {
+        Age: Number(form.Age.value),
+        Sex: form.Sex.value,
+        BP: form.BP.value,
+        Cholesterol: form.Cholesterol.value,
+        Na_to_K: Number(form.Na_to_K.value),
+      };
+
+      try {
+        const res = await fetch(PREDICT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const text = await res.text();
+        let data = {};
+        try {
+          data = text ? JSON.parse(text) : {};
+        } catch (err) {
+          throw new Error(`Réponse non JSON (${res.status}) : ${text.slice(0, 200)}`);
+        }
+        if (!res.ok) throw new Error(data.detail || `Erreur API (${res.status})`);
+        output.textContent = `Prédiction : ${data.prediction}`;
+      } catch (err) {
+        output.textContent = err.message;
+        output.classList.add('error');
+      }
+    });
+  </script>
+</body>
+</html>
